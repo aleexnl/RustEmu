@@ -1,0 +1,32 @@
+name: Rust
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo test --locked --no-default-features
+      - run: cargo build --release --locked
+      - run: mkdir target/dist
+      - if: runner.os == 'macOS'
+        run: bash packaging/macos.sh
+      - if: runner.os == 'Linux'
+        run: tar -czf target/dist/rustemu-linux-x64.tar.gz LICENSE README.md -C target/release rustemu
+      - if: runner.os == 'Windows'
+        run: Compress-Archive -Path LICENSE,README.md,target/release/rustemu.exe -DestinationPath target/dist/rustemu-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustemu-${{ matrix.os }}
+          path: |
+            target/dist/*.zip
+            target/dist/*.tar.gz
+          if-no-files-found: error
