@@ -82,6 +82,6 @@ Set RUSTEMU_TEST_IMAGE to a compatible identifier from rustemu images, then run:
 cargo test --locked boot_pair -- --ignored --nocapture
 ```
 
-This opt-in test starts two new headless instances in a temporary directory, waits up to four minutes for Android, checks the physical resolution and storage isolation, and checks that one device remains usable after stopping the other. It then boots a stopped device and its clone together, verifies a marker file survived and checks that new writes stay isolated. It removes its temporary data on success. A failure may leave test files for inspection.
+This opt-in test starts two new headless instances in a temporary directory, waits up to four minutes for Android by default (override with RUSTEMU_TEST_TIMEOUT_SECS on slower hosts), checks the physical resolution and storage isolation, and checks that one device remains usable after stopping the other. It then boots a stopped device and its clone together, verifies a marker file survived and checks that new writes stay isolated. It removes its temporary data on success. A failure may leave test files for inspection.
 
 Early preview. Persistent key profiles, snapshots and a bundled runtime are future work.

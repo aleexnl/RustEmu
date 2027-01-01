@@ -13,7 +13,7 @@ jobs:
       matrix:
         os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable
@@ -69,6 +69,27 @@ jobs:
         id: acceleration
         shell: bash
         run: |
+          if [[ "$(uname -m)" == arm64 ]]; then
+            # The SDK acceleration probe may report success even when the host
+            # rejects hv_vm_create. Require explicit evidence before skipping.
+            "$ANDROID_HOME/emulator/emulator" -avd rustemu_player-01 -no-window -no-audio -no-snapshot -no-metrics -crash-report-mode disabled > "$RUNNER_TEMP/hvf.log" 2>&1 &
+            probe=$!
+            for i in {1..20}; do
+              if ! kill -0 "$probe" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if kill -0 "$probe" 2>/dev/null; then
+              kill "$probe"
+              wait "$probe" || true
+            elif grep -Fq "HVF error: HV_UNSUPPORTED" "$RUNNER_TEMP/hvf.log"; then
+              echo "::warning::The hosted Apple Silicon runner rejected nested virtualization."
+              echo "Android boot skipped after HV_UNSUPPORTED. SDK discovery passed." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            else
+              tail -n 40 "$RUNNER_TEMP/hvf.log"
+              exit 1
+            fi
+          fi
           if "$ANDROID_HOME/emulator/emulator" -accel-check; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
@@ -80,6 +101,7 @@ jobs:
         shell: bash
         run: |
           export TMPDIR="$RUNNER_TEMP"
+          export RUSTEMU_TEST_TIMEOUT_SECS=780
           (
             while sleep 45; do
               "$ANDROID_HOME/platform-tools/adb" devices

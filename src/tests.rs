@@ -144,10 +144,11 @@ fn boot_pair() -> Result<()> {
             screen: "1280x720",
         },
     )?;
+    let timeout = env::var("RUSTEMU_TEST_TIMEOUT_SECS").map_or(Ok(240), |s| s.parse::<u64>())?;
     let wait = |probe: &dyn Fn() -> bool| -> Result<()> {
         let start = Instant::now();
         while !probe() {
-            if start.elapsed() > Duration::from_secs(240) {
+            if start.elapsed() > Duration::from_secs(timeout) {
                 return Err(format!("Timed out. Inspect logs in {}", root.display()).into());
             }
             std::thread::sleep(Duration::from_secs(2));
