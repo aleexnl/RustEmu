@@ -18,10 +18,20 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo test --locked --no-default-features
-      - run: cargo build --release --locked
+      - if: runner.os != 'macOS'
+        run: cargo build --release --locked
       - run: mkdir target/dist
       - if: runner.os == 'macOS'
         run: bash packaging/macos.sh
+      - name: Check macOS app startup
+        if: runner.os == 'macOS'
+        run: |
+          target/dist/RustEmu.app/Contents/MacOS/rustemu &
+          pid=$!
+          sleep 5
+          kill -0 "$pid"
+          kill "$pid"
+          wait "$pid" || test "$?" -eq 143
       - if: runner.os == 'Linux'
         run: tar -czf target/dist/rustemu-linux-x64.tar.gz LICENSE README.md -C target/release rustemu
       - if: runner.os == 'Windows'

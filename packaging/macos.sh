@@ -9,7 +9,8 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 cargo build --locked --release --target aarch64-apple-darwin --target x86_64-apple-darwin
 exe="$app/Contents/MacOS/rustemu"
 lipo -create target/{aarch64,x86_64}-apple-darwin/release/rustemu -output "$exe"
-lipo -verify_arch arm64 x86_64 "$exe"
+lipo "$exe" -verify_arch arm64 x86_64
+lipo "$exe" -archs
 cp LICENSE README.md "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
