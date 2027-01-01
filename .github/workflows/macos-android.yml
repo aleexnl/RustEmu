@@ -31,7 +31,12 @@ jobs:
           echo "ANDROID_AVD_HOME=$RUNNER_TEMP/rustemu" >> "$GITHUB_ENV"
           echo "RUSTEMU_TEST_IMAGE=android-35/google_apis/$abi" >> "$GITHUB_ENV"
           "$ANDROID_HOME/emulator/emulator" -version
-          sdkmanager "system-images;android-35;google_apis;$abi" </dev/null
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort | tail -n 1)
+          fi
+          test -x "$sdkmanager"
+          "$sdkmanager" "system-images;android-35;google_apis;$abi" </dev/null
           test -f "$ANDROID_HOME/system-images/android-35/google_apis/$abi/system.img"
       - name: Verify the SDK discovers both RustEmu devices
         shell: bash

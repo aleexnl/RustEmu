@@ -1,5 +1,8 @@
 name: Rust
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore: ['.github/workflows/macos-android.yml']
+  pull_request:
 permissions:
   contents: read
 jobs:
