@@ -35,6 +35,21 @@ jobs:
           if [[ ! -x "$sdkmanager" ]]; then
             sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort | tail -n 1)
           fi
+          # Only the approved January 16, 2019 license on the project CI runners.
+          if [[ "$GITHUB_REPOSITORY" == "aleexnl/RustEmu" ]] && ! grep -qsFx 24333f8a63b6825ea9c5514f83c2829b004d1fee "$ANDROID_HOME/licenses/android-sdk-license"; then
+            python3 - <<'PY'
+          import hashlib, os, pathlib, xml.etree.ElementTree as ET
+          sdk = pathlib.Path(os.environ["ANDROID_HOME"])
+          terms = ET.parse(sdk / "emulator/package.xml").find("license").text
+          normalized = " ".join(terms.split()).encode()
+          if hashlib.sha256(normalized).hexdigest() != "1268aeee833b3a62463b58bd6df146b7835a0a94d8905511223ac415fe733f57":
+              raise SystemExit("SDK terms changed. Review them before continuing.")
+          licenses = sdk / "licenses"
+          licenses.mkdir(exist_ok=True)
+          with (licenses / "android-sdk-license").open("a") as out:
+              print("\n24333f8a63b6825ea9c5514f83c2829b004d1fee", file=out)
+          PY
+          fi
           test -x "$sdkmanager"
           "$sdkmanager" "system-images;android-35;google_apis;$abi" </dev/null
           test -f "$ANDROID_HOME/system-images/android-35/google_apis/$abi/system.img"
@@ -62,7 +77,21 @@ jobs:
           fi
       - name: Boot two Android devices and verify cloning
         if: steps.acceleration.outputs.available == 'true'
-        run: cargo test --locked --no-default-features boot_pair -- --ignored --nocapture
+        shell: bash
+        run: |
+          export TMPDIR="$RUNNER_TEMP"
+          (
+            while sleep 45; do
+              "$ANDROID_HOME/platform-tools/adb" devices
+              for serial in $("$ANDROID_HOME/platform-tools/adb" devices | awk '/^emulator-/ {print $1}'); do
+                "$ANDROID_HOME/platform-tools/adb" -s "$serial" emu avd path || true
+                "$ANDROID_HOME/platform-tools/adb" -s "$serial" shell getprop sys.boot_completed || true
+              done
+            done
+          ) &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          cargo test --locked --no-default-features boot_pair -- --ignored --nocapture
       - name: Show emulator diagnostics on failure
         if: failure()
-        run: find "$RUNNER_TEMP" -path '*/rustemu-*/test-*.log' -exec tail -n 25 {} \;
+        run: find "$RUNNER_TEMP" -path '*/rustemu-*/test-*.log' -exec tail -n 100 {} \;
